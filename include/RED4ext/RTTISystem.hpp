@@ -24,8 +24,7 @@ struct IRTTISystem
     virtual CClass* GetClass(CName aName) = 0;                                                   // 10
     virtual CEnum* GetEnum(CName aName) = 0;                                                     // 18
     virtual CBitfield* GetBitfield(CName aName) = 0;                                             // 20
-    // related to constexpr const functions?
-    virtual void* sub_28(CName name) = 0;                                                        // 28
+    virtual CGlobalFunction* GetFunctionByHash(uint64_t aHash) = 0;                              // 28
     virtual CGlobalFunction* GetFunction(CName aName) = 0;                                       // 30
     virtual bool sub_38(CBaseRTTIType* aType) = 0;                                               // 38 - called before RegisterType
     virtual void GetNativeTypes(DynArray<CBaseRTTIType*>& aTypes) = 0;                           // 40
