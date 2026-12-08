@@ -16,13 +16,11 @@
 namespace RED4ext
 {
 struct CResource;
-namespace ent
-{
-struct VisualTagsSchema;
-}
 
 namespace ent
 {
+struct VisualTagsSchema;
+
 struct EntityTemplate : res::StreamedResource
 {
     static constexpr const char* NAME = "entEntityTemplate";
@@ -41,9 +39,9 @@ struct EntityTemplate : res::StreamedResource
     DynArray<ent::TemplateBindingOverride> bindingOverrides; // 78
     DynArray<ent::TemplateComponentBackendDataOverrideInfo> backendDataOverrides; // 88
     Handle<ent::VisualTagsSchema> visualTagsSchema; // 98
-    ObjectPackageHeader localDataHeader;                                          // A8
+    EntityLayout localDataHeader;                                                 // A8
     DataBuffer localData; // 118
-    ObjectPackageHeader includeInstanceBufferHeader;                              // 140
+    EntityLayout includeInstanceBufferHeader;                                     // 140
     DataBuffer includeInstanceBuffer; // 1B0
     // uint16_t entityIndex; // pointer to index of entity in buffer
     // uint16_t unk1DA[3];
@@ -57,7 +55,7 @@ struct EntityTemplate : res::StreamedResource
     // void * dependencyNames;
     // void * unk238;
     // uint64_t datasize;
-    ObjectPackageHeader compiledDataHeader;                                       // 1D8
+    EntityLayout compiledDataHeader;                                              // 1D8
     DataBuffer compiledData; // 248
     DynArray<ResourceAsyncReference<CResource>> resolvedDependencies; // 270
     DynArray<ResourceReference<CResource>> inplaceResources; // 280
