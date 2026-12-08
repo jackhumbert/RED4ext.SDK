@@ -7,6 +7,7 @@
 #include <RED4ext/Detail/AddressHashes.hpp>
 #include <RED4ext/DynArray.hpp>
 #include <RED4ext/HashMap.hpp>
+#include <RED4ext/IO/IOContext.hpp>
 #include <RED4ext/JobQueue.hpp>
 #include <RED4ext/Memory/Allocators.hpp>
 #include <RED4ext/Memory/SharedPtr.hpp>
@@ -28,11 +29,9 @@ struct ResourceToken
 
     ~ResourceToken()
     {
-        if (!IsFinished())
+        if (!IsFinished() && unk38)
         {
-            using CancelUnk38_t = void (*)(void*);
-            static UniversalRelocFunc<CancelUnk38_t> CancelUnk38(Detail::AddressHashes::ResourceToken_CancelUnk38);
-            CancelUnk38(unk38);
+            static_cast<IOContext*>(unk38)->RequestCancel();
         }
 
         using DestructUnk38_t = void (*)(void**);
@@ -152,13 +151,10 @@ struct ResourceLoader
     template<typename T = CResource>
     SharedPtr<ResourceToken<T>> LoadAsync(ResourcePath aPath)
     {
-        using LoadAsync_t = uintptr_t (*)(ResourceLoader*, SharedPtr<ResourceToken<T>>&, ResourcePath);
-        static UniversalRelocFunc<LoadAsync_t> func(Detail::AddressHashes::ResourceLoader_IssueLoadingRequestByPath);
+        ResourceRequest request;
+        request.path = aPath;
 
-        SharedPtr<ResourceToken<T>> token;
-        func(this, token, aPath);
-
-        return token;
+        return LoadAsync<T>(request);
     }
 
     template<typename T = CResource>

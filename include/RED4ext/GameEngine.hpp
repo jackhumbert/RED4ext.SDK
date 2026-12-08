@@ -100,7 +100,8 @@ struct CBaseEngine
     };
     RED4EXT_ASSERT_SIZE(Unk110, 0x10);
 
-    // 2.5 inserted 4 slots before Terminate (was 38) and 1 more before TakeScreenshot (was B8).
+    // 2.5 inserted 4 slots before Terminate (was 38) and 1 more before TakeScreenshot (was B8);
+    // 2.51 removed one before TakeScreenshot again (D8, 2.5: E0; per RED4ext.SDK PR #241).
     // Notes from 2.31 on sub_40..sub_B0 are kept on CGameEngine with their old offsets; the
     // exact position of the 5th inserted slot is unknown, so those haven't been re-placed.
     virtual CBaseRTTIType* GetNativeType() = 0;     // 00
@@ -133,23 +134,22 @@ struct CBaseEngine
     virtual void sub_C0() = 0;                      // C0
     virtual void sub_C8() = 0;                      // C8
     virtual void sub_D0() = 0;                      // D0
-    virtual void sub_D8() = 0;                      // D8
     // uses CBaseEngine string
-    virtual void TakeScreenshot(const rend::SingleScreenShotData& acData, bool a2 = false) = 0; // E0 (2.31: B8)
-    virtual void sub_E8() = 0;                       // E8 (2.31: C0)
-    virtual void sub_F0(CGameOptions& aOptions) = 0; // F0 (2.31: C8)
-    virtual void sub_F8() = 0;                       // F8 (2.31: D0)
+    virtual void TakeScreenshot(const rend::SingleScreenShotData& acData, bool a2 = false) = 0; // D8 (2.5: E0, 2.31: B8)
+    virtual void sub_E0() = 0;                       // E0 (2.5: E8, 2.31: C0)
+    virtual void sub_E8(CGameOptions& aOptions) = 0; // E8 (2.5: F0, 2.31: C8)
+    virtual void sub_F0() = 0;                       // F0 (2.5: F8, 2.31: D0)
     // Load everything
-    virtual void sub_100(int64_t a2) = 0;            // 100 (2.31: D8)
+    virtual void sub_F8(int64_t a2) = 0;             // F8 (2.5: 100, 2.31: D8)
     // register some Initialization callbacks: GameServicesAsync
     // Physics, LoadRenderResources, Recorder, Animation, DebugServer
     // DebugNetwork, Finialization
-    virtual void sub_108(uint64_t a2, uint64_t a3, uint64_t a4) = 0; // 108 (2.31: E0)
-    virtual void sub_110() = 0;                      // 110 (2.31: E8)
-    virtual void sub_118() = 0;                      // 118 (2.31: F0)
-    virtual void sub_120() = 0;                      // 120 (2.31: F8)
+    virtual void sub_100(uint64_t a2, uint64_t a3, uint64_t a4) = 0; // 100 (2.5: 108, 2.31: E0)
+    virtual void sub_108() = 0;                      // 108 (2.5: 110, 2.31: E8)
+    virtual void sub_110() = 0;                      // 110 (2.5: 118, 2.31: F0)
+    virtual void sub_118() = 0;                      // 118 (2.5: 120, 2.31: F8)
     // doesn't actually exist, start of an interface
-    // virtual void sub_128() = 0;                   // 128 (2.31: 100)
+    // virtual void sub_120() = 0;                   // 120 (2.5: 128, 2.31: 100)
 
     double unk8;                               // 08
     float unk10;                               // 10
@@ -241,10 +241,10 @@ struct BaseGameEngine : CBaseEngine
     virtual CBaseRTTIType* GetParentType() override; // 08
     virtual ~BaseGameEngine() override;              // 18
     // 2.31 also overrode sub_50 and sub_60; their 2.5 slots are unknown
-    virtual void sub_100(int64_t a2) override;       // 100 (2.31: D8)
+    virtual void sub_F8(int64_t a2) override;        // F8 (2.5: 100, 2.31: D8)
     // register Initialization callbacks: BaseInitialization, VirtualRUIDs
     // LoadTweakDB, Blackboard, EnumerateWorlds, PSClassBindings
-    virtual void sub_108(uint64_t a2, uint64_t a3, uint64_t a4) override; // 108 (2.31: E0)
+    virtual void sub_100(uint64_t a2, uint64_t a3, uint64_t a4) override; // 100 (2.5: 108, 2.31: E0)
 
     int64_t unk2E8; // 328
 };
@@ -339,17 +339,17 @@ struct CGameEngine : BaseGameEngine
     //   sub_90(int a2, CString* a3, uint64_t a4): more with unk308
     //   sub_98: more unk308
     // creates game services (servicesGameServicesWin)
-    virtual void sub_E8() override;                  // E8 (2.31: C0)
+    virtual void sub_E0() override;                  // E0 (2.5: E8, 2.31: C0)
     // something unk300
-    virtual void sub_F8() override;                  // F8 (2.31: D0)
+    virtual void sub_F0() override;                  // F0 (2.5: F8, 2.31: D0)
     // initializes sound, input & viewport
-    virtual void sub_100(int64_t a2) override;       // 100 (2.31: D8)
+    virtual void sub_F8(int64_t a2) override;        // F8 (2.5: 100, 2.31: D8)
     // register Initialization callbacks: BaseEngineRegularSystemInitialization
     // FreeCamera, RegisterNativeFunctions, ScriptsDebugger, GameFramework
     // EnumerateGameDefs, InkSystem
-    virtual void sub_108(uint64_t a2, uint64_t a3, uint64_t a4) override; // 108 (2.31: E0)
+    virtual void sub_100(uint64_t a2, uint64_t a3, uint64_t a4) override; // 100 (2.5: 108, 2.31: E0)
     // do nothing with unk308
-    virtual void sub_110() override;                 // 110 (2.31: E8)
+    virtual void sub_108() override;                 // 108 (2.5: 110, 2.31: E8)
 
     static CGameEngine* Get();
 

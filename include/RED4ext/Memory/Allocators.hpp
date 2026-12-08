@@ -23,6 +23,31 @@ struct AllocationResult
 };
 RED4EXT_ASSERT_SIZE(AllocationResult, 0x10);
 
+// The game inlines Vault::Free into a dispatch on the address ranges served by each block allocator.
+inline void VaultFree(Vault* aVault, AllocationResult& aAllocation)
+{
+    using func_t = void (*)(void*, AllocationResult&);
+    static UniversalRelocFunc<func_t> freeSmall(Detail::AddressHashes::Memory_Vault_FreeSmall);
+    static UniversalRelocFunc<func_t> freeMedium(Detail::AddressHashes::Memory_Vault_FreeMedium);
+    static UniversalRelocFunc<func_t> freeLarge(Detail::AddressHashes::Memory_Vault_FreeLarge);
+
+    const auto address = reinterpret_cast<uintptr_t>(aAllocation.memory);
+    const auto IsInRange = [address](uintptr_t aBegin, uintptr_t aEnd) { return address - aBegin < aEnd - aBegin; };
+
+    if (IsInRange(aVault->smallBlocksBegin, aVault->smallBlocksEnd))
+    {
+        freeSmall(aVault, aAllocation);
+    }
+    else if (IsInRange(aVault->mediumBlocksBegin, aVault->mediumBlocksEnd))
+    {
+        freeMedium(aVault->mediumAllocator, aAllocation);
+    }
+    else
+    {
+        freeLarge(aVault->largeAllocator, aAllocation);
+    }
+}
+
 struct IAllocator
 {
     virtual AllocationResult Alloc(uint32_t aSize) const = 0;                                  // 00
@@ -154,12 +179,9 @@ struct Allocator : IAllocator
 
     virtual void Free(AllocationResult& aAllocation) const override
     {
-        using func_t = void (*)(Vault*, AllocationResult&);
-        static UniversalRelocFunc<func_t> func(Detail::AddressHashes::Memory_Vault_Free);
-
         auto pool = T::Get();
         auto storage = pool->storage->template GetAllocatorStorage<Vault>();
-        func(storage, aAllocation);
+        VaultFree(storage, aAllocation);
     }
 
     virtual void sub_28(void* a2) const override
@@ -188,11 +210,14 @@ protected:
 private:
     inline void OOM(uint32_t aSize, uint32_t aAlignment) const
     {
-        using oom_t = AllocationResult (*)(PoolStorage*, uint32_t, uint32_t);
-        static UniversalRelocFunc<oom_t> oom(Detail::AddressHashes::Memory_PoolStorage_OOM);
+        using report_t = void (*)(void*, uint32_t, uint32_t, uint64_t, uint32_t);
+        static UniversalRelocFunc<report_t> report(Detail::AddressHashes::Memory_PoolStorage_ReportOOM);
 
-        auto pool = T::Get();
-        oom(pool->storage, aSize, aAlignment);
+        auto storage = T::Get()->storage;
+        if (storage->oomHandler)
+        {
+            report(storage->oomHandler, storage->allocatorhandle, storage->allocatorId, aSize, aAlignment);
+        }
     }
 };
 
