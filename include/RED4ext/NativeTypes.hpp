@@ -336,17 +336,6 @@ RED4EXT_ASSERT_OFFSET(BitSetDynamicBase<uint32_t>, size, 0x10);
 
 using BitSetDynamic = BitSetDynamicBase<uint32_t>;
 using BitSet64Dynamic = BitSetDynamicBase<uint64_t>;
-
-namespace rend
-{
-struct RenderProxyTransform
-{
-    WorldTransform transform; // 00
-    Vector3 scale;            // 20
-};
-RED4EXT_ASSERT_SIZE(RenderProxyTransform, 0x30);
-} // namespace rend
-using rendRenderProxyTransform = rend::RenderProxyTransform;
 } // namespace RED4ext
 
 #ifdef RED4EXT_HEADER_ONLY

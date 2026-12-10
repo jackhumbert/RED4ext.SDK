@@ -12,6 +12,7 @@
 #include <RED4ext/Scripting/Natives/Generated/ent/PlaceholderComponent.hpp>
 #include <RED4ext/Scripting/Natives/entEntityDefinition.hpp>
 #include <RED4ext/Scripting/Natives/ScriptGameInstance.hpp>
+#include <RED4ext/RTTISystem.hpp>
 #include <RED4ext/ResourcePath.hpp>
 #include <RED4ext/GameEngine.hpp>
 #include <RED4ext/Scripting/Natives/Callbacks.hpp>
