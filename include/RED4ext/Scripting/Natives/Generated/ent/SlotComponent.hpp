@@ -53,9 +53,20 @@ struct __declspec(align(0x10)) SlotComponent : ent::IPlacedComponent, IHookable
     /// @pattern 48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 49 8B D9 49 8B F8 48 8B F1 85 D2 78 72 3B 91 2C 01
     bool __fastcall GetSlotLocalTransform(int slotIndex, WorldTransform *offset, WorldTransform *transform);
 
-    /// @hash 2420184407
+    // ent::SlotComponent::GetTransformLS, inlined in 2.51: the slot's world transform (GetTransformWS) taken into
+    // the component's local space (math::WorldTransform::TransformInv with the component's world transform at +0xE0)
     bool GetLocalSlotTransformFromIndex(int slotIndex, Transform *transform) {
-        return StaticHook<bool, 2420184407>(this, slotIndex, transform);
+        alignas(16) WorldTransform world{};
+        world.Orientation.r = 1.0f;
+        // bool ent::SlotComponent::GetTransformWS(int, WorldTransform &) const
+        if (!StaticHook<bool, 91166570>(this, slotIndex, &world)) {
+            return false;
+        }
+        alignas(16) Transform local;
+        // Transform math::WorldTransform::TransformInv(WorldTransform const &) const
+        StaticHook<Transform *, 4123792973>(reinterpret_cast<uint8_t*>(this) + 0xE0, &local, &world);
+        *transform = local;
+        return true;
     }
 
     struct Unk140 {

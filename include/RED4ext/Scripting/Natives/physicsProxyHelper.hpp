@@ -4,7 +4,10 @@
 
 #include <RED4ext/Common.hpp>
 #include <cstdint>
+#include <RED4ext/Relocation.hpp>
+#include <RED4ext/SharedSpinLock.hpp>
 #include <RED4ext/Scripting/Natives/Generated/Transform.hpp>
+#include <RED4ext/Scripting/Natives/Generated/Vector3.hpp>
 #include <RED4ext/Scripting/Natives/physicsProxyID.hpp>
 #include <RED4ext/Scripting/Natives/physicsProxyCache.hpp>
 
@@ -22,8 +25,9 @@ struct ProxyHelper : IHookable
     /// @nth 1/2
     // 2.1
     /// @pattern 48 8B C4 88 50 10 53 48 83 EC 50 48 8B 11 48 8B D9 C6 40 E8 00 C7 40 E0 01 00 00 00 48 8D 40 10
+    // physics::ProxyWriter::SetIsSimulationShape, inlined in 2.51
     ProxyHelper * SetSimulationShape(bool enabled, uint32_t bodyIndex, unsigned int shapeIndex) {
-        return StaticHook<ProxyHelper *, 3124696465>(this, enabled, bodyIndex, shapeIndex);
+        return SetStateValue(bodyIndex, shapeIndex, kStateValue_IsSimulationShape, &enabled, sizeof(enabled));
     }
     
     // 1.6  RVA: 0x44DB40 / 4512576
@@ -46,8 +50,55 @@ struct ProxyHelper : IHookable
     /// @nth 0/2
     // 2.1
     /// @pattern 48 8B C4 88 50 10 53 48 83 EC 50 4C 8B 41 08 48 8B D9 48 8B 11 8B 49 10 C6 40 E8 00 C7 40 E0 01
+    // physics::ProxyWriter::SetIsQueryable, inlined in 2.51; the game's ignores bodyIndex and writes body 0
     ProxyHelper* SetIsQueryable(bool enabled, uint32_t bodyIndex, unsigned int shapeIndex) {
-        return StaticHook<ProxyHelper *, 811668261>(this, enabled, bodyIndex, shapeIndex);
+        (void)bodyIndex;
+        return SetStateValue(0, shapeIndex, kStateValue_IsQueryable, &enabled, sizeof(enabled));
+    }
+
+    // physics::ProxyWriter::SetLinearVelocity, inlined in 2.51
+    ProxyHelper* SetLinearVelocity(const Vector3& velocity, uint32_t bodyIndex) {
+        return SetStateValue(bodyIndex, 0, kStateValue_LinearVelocity, &velocity, 0xC);
+    }
+
+    // physics::ProxyWriter::SetAngularVelocity, inlined in 2.51
+    ProxyHelper* SetAngularVelocity(const Vector3& velocity, uint32_t bodyIndex) {
+        return SetStateValue(bodyIndex, 0, kStateValue_AngularVelocity, &velocity, 0xC);
+    }
+
+    // physics::ProxyWriter::SetIsSleeping, inlined in 2.51
+    ProxyHelper* SetIsSleeping(bool sleeping, uint32_t bodyIndex) {
+        return SetStateValue(bodyIndex, 0, kStateValue_IsSleeping, &sleeping, sizeof(sleeping));
+    }
+
+    // bool physics::proxy_internal::GetStateValue(StateAllocator *, ProxyID, uint32_t body, uint32_t shape,
+    // StateValue, void *, uint32_t size): reads a value as the proxy's pending state has it
+    static bool GetStateValue(ProxyID proxyID, uint32_t bodyIndex, uint32_t shapeIndex, uint32_t stateValue,
+                              void* out, uint32_t size) {
+        // physics::g_proxyLookup
+        auto lookup = UniversalRelocPtr<void*>(37956006).operator void*();
+        // StateAllocator *physics::ProxyIDLookup::GetStateAllocator(ProxyID)
+        auto allocator = UniversalRelocFunc<void* (*)(void*, ProxyID)>(3183549718)(lookup, proxyID);
+        return UniversalRelocFunc<bool (*)(void*, ProxyID, uint32_t, uint32_t, uint32_t, void*, uint32_t)>(
+            1182933946)(allocator, proxyID, bodyIndex, shapeIndex, stateValue, out, size);
+    }
+
+    // physics::StateValue numbers the setters above write (the reflected enum lacks the shape ones)
+    static constexpr uint32_t kStateValue_LinearVelocity = 4;
+    static constexpr uint32_t kStateValue_AngularVelocity = 5;
+    static constexpr uint32_t kStateValue_IsSleeping = 0xD;
+    static constexpr uint32_t kStateValue_IsKinematic = 0x15;
+    static constexpr uint32_t kStateValue_IsQueryable = 0x29;
+    static constexpr uint32_t kStateValue_IsSimulationShape = 0x2A;
+
+    // void physics::proxy_internal::SetStateValueHelper(ProxyID, StateAllocator *, StateBlock *, uint32_t body,
+    // uint32_t shape, StateValue, void const *, uint32_t size, StateValueFlag), what the ProxyWriter setters call
+    ProxyHelper* SetStateValue(uint32_t bodyIndex, uint32_t shapeIndex, uint32_t stateValue, const void* value,
+                               uint32_t size) {
+        UniversalRelocFunc<void (*)(ProxyID, void*, void*, uint32_t, uint32_t, uint32_t, const void*, uint32_t,
+                                    uint32_t)>(1403400784)(proxyID, proxyCache, proxyCacheEntry, bodyIndex,
+                                                           shapeIndex, stateValue, value, size, 0);
+        return this;
     }
 
     // 1.6  RVA: 0x44C620 / 4507168
@@ -93,8 +144,16 @@ struct ProxyHelper : IHookable
     // 1.6  RVA: 0x447AF0 / 4487920
     // 2.1
     /// @pattern 40 53 48 83 EC 20 48 8B ? 08 48 8B D9 48 85 ? 74 ? 8B ? 48 8B
+    // physics::ProxyWriter::Commit, inlined in 2.51
     bool __fastcall UpdateProxyCache() {
-        return StaticHook<bool, 200045>(this);
+        if (!proxyCacheEntry) {
+            return false;
+        }
+        // void physics::proxy_internal::CommitStateBlock(ProxyID, StateBlock *); the block starts with its ProxyID
+        UniversalRelocFunc<void (*)(ProxyID, ProxyCacheEntry*)>(1157372833)(
+            *reinterpret_cast<ProxyID*>(proxyCacheEntry), proxyCacheEntry);
+        proxyCacheEntry = nullptr;
+        return true;
     }
 
     // 2.1
@@ -104,16 +163,12 @@ struct ProxyHelper : IHookable
     // 1.6  RVA: 0x446D90 / 4484496
     // 2.1 switches the order of some instructions in the ?
     /// @pattern 48 8B 51 18 ? ? ? ? ? ? ? 86 02 C3
+    // physics::ConcurrentProxyWriter::~ConcurrentProxyWriter, inlined in 2.51
     void Unlock() {
-        StaticHook<void, 1189351231>(this);
+        if (mutex) {
+            mutex->state = 0;
+        }
     }
-    
-
-    // inline void Unlock() {
-    //     if (mutex) {
-    //         mutex->state = 0;
-    //     }
-    // }
 
     ProxyCache * proxyCache;
     ProxyCacheEntry * proxyCacheEntry;
